@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Goal Glidepath demo</title>
+<meta name="claude:search" content="An interactive demo of Goal Glidepath, a goal-first planner concept for first-time earners in India. Set a savings goal such as a bike, see whether you can reach it safely, and approve a plan. Scenario buttons simulate a market fall, a rally, a price rise, a rate cut and an income change, and show the plan change you would approve. Figures are illustrative.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--page:#E7E3D6;--bg:#F6F3EA;--card:#fff;--ink:#0A2A22;--mut:#53665E;--acc:#0F5A47;--accink:#fff;--ln:#DDD8C8;--warn:#FFF1DB;--warnink:#7A4A00;--ok:#DDF3EA;--okink:#0B5C46;--or:#D9560F;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--page:#04130F;--bg:#0A2A22;--card:#12453A;--ink:#F1EFE4;--mut:#A9C7BC;--acc:#C8F560;--accink:#0A2A22;--ln:#1E6A58;--warn:#3A2A10;--warnink:#FFD9A0;--ok:#1E5A4A;--okink:#C8F560;--or:#FF8A4C}}
+:root[data-theme="dark"]{--page:#04130F;--bg:#0A2A22;--card:#12453A;--ink:#F1EFE4;--mut:#A9C7BC;--acc:#C8F560;--accink:#0A2A22;--ln:#1E6A58;--warn:#3A2A10;--warnink:#FFD9A0;--ok:#1E5A4A;--okink:#C8F560;--or:#FF8A4C}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--page);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.app{max-width:430px;margin:0 auto;min-height:100vh;padding:18px 18px 30px;background:var(--bg);display:flex;flex-direction:column;gap:12px}
+@media (min-width:600px){.app{margin:24px auto;min-height:860px;border-radius:34px;border:1px solid var(--ln);box-shadow:0 24px 70px rgba(0,0,0,.22)}}
+h1{font-size:25px;line-height:1.2;margin:0}h2{font-size:17px;margin:4px 0 0}
+p{margin:0}.m{color:var(--mut);font-size:14px}.sm{font-size:13px}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:32px}
+.top b{font-size:14px;letter-spacing:.02em}
+.lk{background:none;border:0;color:var(--acc);font-weight:600;font-size:14px;font-family:inherit;min-height:44px;padding:0 4px;cursor:pointer}
+.c{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.c.sel{border:2px solid var(--acc)}.c.wn{background:var(--warn);border-color:transparent;color:var(--warnink)}.c.wn .m{color:var(--warnink)}
+.r{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.pill{display:inline-block;align-self:flex-start;background:var(--ok);color:var(--okink);border-radius:99px;padding:3px 12px;font-size:13px;font-weight:700}
+.pill.w{background:var(--warn);color:var(--warnink)}
+button.b,button.g{min-height:48px;border-radius:12px;font-weight:700;font-size:16px;font-family:inherit;cursor:pointer;width:100%}
+button.b{background:var(--acc);color:var(--accink);border:0}button.g{background:transparent;color:var(--acc);border:1.5px solid var(--acc)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.opt{text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%}
+input[type=text],input[type=number]{width:100%;min-height:44px;border:1.5px solid var(--ln);border-radius:10px;padding:0 12px;font-size:16px;font-family:inherit;background:var(--card);color:var(--ink)}
+label{font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:4px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bar{height:12px;border-radius:6px;background:var(--ln);overflow:hidden;display:flex}.bar i{display:block;height:100%;background:var(--acc)}.bar i.o{background:var(--or)}
+input[type=range]{width:100%;min-height:36px;accent-color:var(--acc)}
+.sp{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.ck{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--mut)}.ck input{width:24px;height:24px;flex:none;margin:0}
+.ev{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ev button{min-height:52px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>
+const $=s=>document.querySelector(s);
+const R=n=>Math.round(n),F=n=>(n<0?'−':'')+'₹'+Math.abs(R(n)).toLocaleString('en-IN');
+const flat=r=>()=>r;
+function adv(s,from,to,sip,rate){let P=s.P,A=s.A;for(let m=from+1;m<=to;m++){A+=P*rate(m)/12;P+=sip(m);if(m%12===0){P+=A;A=0}}return{P,A}}
+const val=s=>s.P+s.A;
+const proj=(lump,sip,N,rate=flat(.07))=>val(adv({P:lump,A:0},0,N,()=>sip,rate));
+function solve(f,t){let lo=0,hi=300000;for(let i=0;i<60;i++){const mid=(lo+hi)/2;f(mid)<t?lo=mid:hi=mid}return hi}
+const up=(n,k)=>Math.ceil(n/k-1e-9)*k;
+let S={screen:'goal',text:'Bike, ₹1.2 lakh, in 2 years',item:'Bike',price:120000,N:24,saved:40000,sip:3000,infl:5,note:'',plan:'B',consent:false,ev:null,t:0,done:''};
+
+function eng(){
+  const N=S.N,tg=p=>S.price*Math.pow(1+S.infl/100,p/12);
+  const target=tg(N),safe=proj(S.saved,S.sip,N),gap=target-safe;
+  const minSip=solve(s=>proj(S.saved,s,N),target);
+  let later=null;for(let k=1;k<=36;k++){if(proj(S.saved,S.sip,N+k)>=S.price*Math.pow(1+S.infl/100,(N+k)/12)){later=k;break}}
+  const S0=R(S.saved*.1),core0B=S.saved-S0;
+  const sipA=gap>0?up(minSip,100):S.sip,sipB=gap>0?up(solve(s=>proj(core0B,s,N),target),100):S.sip;
+  return{N,target,safe,gap,minSip,later,cheaper:safe/Math.pow(1+S.infl/100,N/12),S0,core0B,sipA,sipB,finA:proj(S.saved,sipA,N),finB:proj(core0B,sipB,N)};
+}
+function plan(){const D=eng();return S.plan==='A'?{S0:0,core0:S.saved,sip:D.sipA,D}:{S0:D.S0,core0:D.core0B,sip:D.sipB,D}}
+function parse(t){
+  let best=null;
+  for(const m of t.matchAll(/(₹)?\s*(\d[\d,]*(?:\.\d+)?)\s*(lakh|lac|l\b|k\b|thousand)?/gi)){
+    let v=parseFloat(m[2].replace(/,/g,''));const u=(m[3]||'').toLowerCase();
+    if(u.startsWith('l'))v*=1e5;else if(u==='k'||u==='thousand')v*=1e3;
+    const sc=(m[1]||u?1e9:0)+v;if(!isFinite(v))continue;
+    if(/^\s*(year|yr|month)/i.test(t.slice(m.index+m[0].length))&&!m[1]&&!u)continue;
+    if(!best||sc>best.sc)best={sc,v};
+  }
+  if(!best||best.v<1000)return false;
+  S.price=R(best.v);const w=t.split(/[,₹\d]|\b(?:in|for|by)\b/i)[0].trim();S.item=w&&!/^\d/.test(w)?w.slice(0,24):'Goal';
+  const y=t.match(/(\d+(?:\.\d+)?)\s*(year|yr|month)/i);
+  if(y)S.N=Math.max(6,Math.min(36,R(parseFloat(y[1])*(/month/i.test(y[2])?1:12))));
+  return true;
+}
+/* scenario engine: returns a card for the Plan Check and Approve screens */
+function scen(k){
+  const P=plan(),{D}=P,N=D.N,T=D.target,r7=flat(.07);
+  const at=m=>adv({P:P.core0,A:0},0,m,()=>P.sip,r7),sl=m=>P.S0*Math.pow(1.1,m/12);
+  const mD=R(N*.75),mH=R(N*.5),mR=R(N*.25);
+  const fin=proj(P.core0,P.sip,N);
+  if(k==='dip'){
+    if(!P.S0)return{title:'Markets fell 15%',tag:'No effect',info:'Your plan has no growth part, so a market fall does not touch it. Nothing to approve.',rows:[['Safe part today',F(val(at(mD)))]]};
+    const b=sl(mD),a=b*.85,pot=val(at(mD))+b;
+    return{title:'Markets fell 15%',tag:'Still on track for the goal date',rows:[['Growth part before',F(b)],['Growth part now',F(a)],['Change',F(-(b-a))]],note:`Your whole plan moved by about ${(b*.15/pot*100).toFixed(1)}%.`,
+      why:`Your goal doesn’t depend on it. The safe part alone reaches ${F(fin)} against a target of ${F(T)}.`,
+      sug:N-mD<=6?'Suggested: move it to safe, as planned. With 6 months left, our rule is no market risk. You can also hold it for 3 more months.':'Suggested: hold. There is time left, and the plan does not depend on this money.',
+      ap:{title:`Move ${F(a)} to safe?`,rows:[['Growth (equity)',`${F(a)} → ₹0`],['Safe (debt fund)','+'+F(a)],['Goal date','Unchanged']],gain:`You lock in ${F(a)} for the last months.`,give:`A chance to win back the ${F(b-a)} if markets recover.`,rule:'Rule: the last 6 months carry no market risk. Your goal doesn’t depend on this money.',ok:'Approve',hold:'Hold for 3 months',done:`Done. ${F(a)} moved to the safe part. The goal date is unchanged.`,holdDone:'Okay. We will hold it and check again in 3 months.'}};
+  }
+  if(k==='rally'){
+    if(!P.S0)return{title:'Markets rose 25%',tag:'No effect',info:'Your plan has no growth part, so a rally does not change it. We never add equity because a market rose.',rows:[]};
+    const ry=P.S0*1.25,b=sl(mH),c=at(mH),st={P:c.P+ry,A:c.A},ns=solve(s=>val(adv(st,mH,N,()=>s,r7)),T),cut=Math.max(0,P.sip-up(ns,10));
+    return{title:'Markets rose 25%',tag:'Ahead of plan',rows:[['Growth part now',F(ry)],['Above plan by',F(ry-b)]],note:'A rally is a good moment to lock in, not to take more risk.',why:`If you lock it in, you could lower your monthly amount by about ${F(cut)} and still reach the target.`,sug:'Suggested: lock the gain in the safe part.',
+      ap:{title:`Lock in ${F(ry)}?`,rows:[['Growth (equity)',`${F(ry)} → ₹0`],['Safe (debt fund)','+'+F(ry)],['Monthly amount (optional)',`${F(P.sip)} → ${F(P.sip-cut)}`]],gain:'You keep the gain, whatever markets do next.',give:'Any further rise in the growth part.',rule:'Rule: when ahead, lock gains and offer a lower monthly amount. We never add equity after a rally.',ok:'Approve',hold:'Not now',done:`Done. Gain locked in. Optional: your monthly amount can drop to ${F(P.sip-cut)}.`,holdDone:'Okay. No change.'}};
+  }
+  if(k==='price'){
+    const t2=S.price*1.10*Math.pow(1+S.infl/100,N/12-1),c=at(mH),sb=sl(mH),st={P:c.P+sb,A:c.A};
+    const finM=val(adv(st,mH,N,()=>P.sip,r7)),ns=up(solve(s=>val(adv(st,mH,N,()=>s,r7)),t2),50);
+    return{title:`${S.item} price rose 10%`,tag:'Plan needs a small change',rows:[['New target',F(t2)],['Short (safe part alone)',F(t2-fin)],['Short after moving growth part to safe',F(Math.max(0,t2-finM))]],why:`A monthly amount of ${F(ns)} (instead of ${F(P.sip)}) closes the gap.`,sug:'Suggested: raise your monthly amount.',
+      ap:{title:`Raise monthly amount to ${F(ns)}?`,rows:[['Target',`${F(T)} → ${F(t2)}`],['Monthly amount',`${F(P.sip)} → ${F(ns)}`],['Goal date','Unchanged']],gain:'You still reach the new price on your date.',give:`${F(ns-P.sip)} more each month.`,rule:'Gap ladder: save a little more, then more time, then a lower target. Never more risk.',ok:'Approve',hold:'Wait a month',done:`Done. Monthly amount is now ${F(ns)}.`,holdDone:'Okay. We will remind you next month.'}};
+  }
+  if(k==='rate'){
+    const rc=m=>m<=mR?.07:.065,f2=val(adv({P:P.core0,A:0},0,N,()=>P.sip,rc));
+    return{title:'RBI cut the repo rate by 0.5 points',tag:f2>=T?'Hold steady':'Small top-up needed',rows:[['Debt return',' 7% → 6.5%'],['Safe part at goal date',F(f2)],['Target',F(T)]],why:f2>=T?'Your plan still reaches the target, so we recommend doing nothing.':`The safe part is short by ${F(T-f2)}.`,sug:f2>=T?'Suggested: no change.':'Suggested: a small top-up.',
+      ap:{title:'No change needed',rows:[['Safe part at goal date',F(f2)],['Target',F(T)]],gain:'Nothing to do.',give:'Nothing.',rule:'Rule: if the safe part still reaches the target, hold steady.',ok:'Got it',hold:'',done:'Okay. No change to your plan.',holdDone:''}};
+  }
+  if(k==='raise'){
+    const c=at(mH),st={P:c.P+sl(mH),A:c.A},x=R(7000*.25);let e=null,s2=st,m=mH;
+    for(m=mH+1;m<=N+12;m++){s2=adv(s2,m-1,m,()=>P.sip+x,r7);if(val(s2)>=T){e=N-m;break}}
+    return{title:'You got a 20% raise',tag:'Already on track',rows:[['Raise (sample salary ₹35,000)','+₹7,000 a month'],['Optional extra saving',F(x)+' a month']],why:e!==null&&e>0?`Adding ${F(x)} a month would reach the goal about ${e} months early.`:'You’re on track either way.',sug:'Suggested: keep the plan. Saving extra is optional.',
+      ap:{title:`Save ${F(x)} more each month?`,rows:[['Monthly amount',`${F(P.sip)} → ${F(P.sip+x)}`],['Goal reached',e>0?`About ${e} months early`:'On time']],gain:'You finish sooner or build a buffer.',give:'Some of your raise.',rule:'Rule: a raise is an option, never a requirement.',ok:'Approve',hold:'Keep my plan',done:`Done. Monthly amount is now ${F(P.sip+x)}.`,holdDone:'Okay. Plan unchanged.'}};
+  }
+  if(k==='job'){
+    const sj=m=>m>mH&&m<=mH+2?0:P.sip,f3=val(adv({P:P.core0,A:0},0,N,sj,r7)),s3=adv({P:P.core0,A:0},0,mH+2,sj,r7),cu=up(solve(s=>val(adv(s3,mH+2,N,()=>s,r7)),T),50);
+    return{title:'Income paused for 2 months',tag:'Plan can recover',rows:[['Safe part at goal date',F(f3)],['Short by',F(Math.max(0,T-f3))]],why:`Pause is fine; use your emergency fund first. A monthly amount of ${F(cu)} afterwards closes the gap.`,sug:'Suggested: pause now, catch up later.',
+      ap:{title:`Catch up with ${F(cu)} a month?`,rows:[['Pause','2 months, no penalty'],['After the pause',`${F(P.sip)} → ${F(cu)}`]],gain:'You still reach the goal date.',give:`${F(cu-P.sip)} more each month later.`,rule:'Gap ladder: save more, or give the goal more time. You choose.',ok:'Approve',hold:'Give it more time',done:`Done. Pause recorded. Catch-up amount: ${F(cu)} a month.`,holdDone:'Okay. We will move the goal date once you are back.'}};
+  }
+}
+const EV=[['dip','Market falls 15%'],['rally','Market rises 25%'],['price','Price rises 10%'],['rate','Interest rate cut'],['raise','20% raise'],['job','Job loss, 2 months']];
+
+/* views */
+const hd=(b)=>`<div class="top"><b>Goal Glidepath</b>${b?`<button class="lk" data-a="go" data-v="${b}">Back</button>`:'<span class="m sm">Demo</span>'}</div>`;
+const V={
+goal(){return hd()+`<h1>What are you saving for?</h1><p class="m">Say it in your own words. This demo reads it with simple rules; the product would use an AI model.</p>
+<label>Your goal<input type="text" id="tx" value="${S.text}"></label><button class="g" data-a="read">Understand my goal</button>${S.note?`<p class="m sm">${S.note}</p>`:''}
+<div class="c"><p class="m">Did I understand? You can edit.</p><div class="g2"><label>Goal<input type="text" id="f_item" value="${S.item}"></label><label>Price today (₹)<input type="number" id="f_price" value="${S.price}"></label><label>Months to buy<input type="number" id="f_N" value="${S.N}"></label><label>Price rise a year (%)<input type="number" id="f_infl" value="${S.infl}"></label><label>Saved so far (₹)<input type="number" id="f_saved" value="${S.saved}"></label><label>Monthly saving (₹)<input type="number" id="f_sip" value="${S.sip}"></label></div></div>
+<p class="m sm">The price estimate is an assumption. Debt fund return is assumed at 7%. Figures are illustrative.</p><div class="sp"><button class="b" data-a="go" data-v="feas">Yes, check my plan</button></div>`},
+feas(){const D=eng(),w=D.gap>0;
+  return hd('goal')+`<h1>${w?`You’re ${F(D.gap)} short`:'You’re on track'}</h1><p class="m">With ${F(S.saved)} saved and ${F(S.sip)} a month, safe options only (debt fund, 7% assumed) reach ${F(D.safe)} against a target of ${F(D.target)}.</p>
+<div class="c"><div class="r"><span>Projected (safe)</span><b>${F(D.safe)}</b></div><div class="bar"><i style="width:${Math.min(100,D.safe/D.target*100)}%"></i></div><div class="r"><span>Target</span><b>${F(D.target)}</b></div></div>
+${w?`<h2>Ways to close the gap</h2><div class="c sel"><div class="r"><b>Save ${F(D.sipA-S.sip)} more a month</b><span class="pill">Suggested</span></div><p class="m">${F(D.sipA)} a month reaches the target with safe options.</p></div>
+<div class="c"><b>Buy ${D.later?`about ${D.later} month${D.later>1?'s':''} later`:'later'}</b><p class="m">Same plan, later date. Prices keep rising meanwhile.</p></div>
+<div class="c"><b>Choose a cheaper model</b><p class="m">A price today of up to about ${F(D.cheaper)} fits your current plan.</p></div>
+<div class="c wn"><p class="sm">We don’t suggest taking more market risk to close this gap. A fall near your date could cost you the goal.</p></div>`:`<div class="c"><p class="m">Your plan already reaches the target with safe options.</p></div>`}
+<div class="sp"><button class="b" data-a="go" data-v="plan">See my plan</button></div>`},
+plan(){const D=eng(),P=plan();return hd('feas')+`<h1>Choose how to start</h1>
+<button class="c opt ${S.plan==='A'?'sel':''}" data-a="pl" data-v="A"><div class="r"><b>Safe plan</b><span>${F(D.sipA)} / month</span></div><p class="m">All in a debt fund. Reaches ${F(D.finA)}.</p></button>
+<button class="c opt ${S.plan==='B'?'sel':''}" data-a="pl" data-v="B"><div class="r"><b>Safe + small growth part</b><span>${F(D.sipB)} / month</span></div><p class="m">${F(D.core0B)} in a debt fund + ${F(D.S0)} in an equity fund. New monthly money goes to debt.</p></button>
+<div class="bar"><i style="width:${S.plan==='A'?100:90}%"></i>${S.plan==='B'?'<i class="o" style="width:10%"></i>':''}</div><div class="r m sm"><span>Safe ${S.plan==='A'?100:90}%</span><span>Growth ${S.plan==='A'?0:10}%</span></div>
+<div class="c"><b>The safe part alone reaches ${F(S.plan==='A'?D.finA:D.finB)}</b><p class="m">${(S.plan==='A'?D.finA:D.finB)>=D.target?`That is above your ${F(D.target)} target, so any growth part is only extra cushion.`:'That is slightly under the target.'}</p></div>
+<div class="c"><b>Risk goes down as the date nears</b><p class="m">The growth part moves to safe with 6 months to go. You approve each move.</p></div>
+<label class="ck"><input type="checkbox" id="cs" ${S.consent?'checked':''}>I understand this is general guidance, not investment advice. Returns are not guaranteed.</label>
+<div class="sp"><button class="b" id="start" data-a="start" ${S.consent?'':'disabled'}>Approve and set up SIP</button></div>`},
+home(){const P=plan(),{D}=P,v=m=>val(adv({P:P.core0,A:0},0,m,()=>P.sip,flat(.07)))+P.S0*Math.pow(1.1,m/12);
+  return hd()+`<h1>My goals</h1><div class="c"><div class="r"><b>${S.item}</b><span class="pill" id="st">On track</span></div><p class="m">Target ${F(D.target)} · ${D.N} months</p><div class="bar"><i id="pb" style="width:${v(S.t)/D.target*100}%"></i></div><div class="r m sm"><span id="sv">Saved ${F(v(S.t))} at month ${S.t}</span><span>${F(P.sip)} / month</span></div>
+<label>Move through time<input type="range" id="tr" min="0" max="${D.N}" value="${S.t}"></label></div>
+<h2>Try a moment that matters</h2><div class="ev">${EV.map(e=>`<button class="g" data-a="ev" data-v="${e[0]}">${e[1]}</button>`).join('')}</div>
+<p class="m sm">Each button runs the allocation engine on this goal and shows what you’d be asked to approve. Figures are illustrative.</p><div class="sp"><button class="g" data-a="go" data-v="goal">Start over</button></div>`},
+check(){const c=scen(S.ev);return hd('home')+`<p class="m">Plan check</p><h1>${c.title}</h1><span class="pill">${c.tag}</span>
+${c.rows&&c.rows.length?`<div class="c">${c.rows.map(r=>`<div class="r"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')}${c.note?`<p class="m sm">${c.note}</p>`:''}</div>`:''}
+${c.info?`<div class="c"><p>${c.info}</p></div>`:`<div class="c"><b>${c.why}</b></div><div class="c sel"><b>${c.sug}</b></div>`}
+<div class="sp">${c.ap?'<button class="b" data-a="go" data-v="approve">Review the change</button>':''}<button class="g" data-a="go" data-v="home">Back to my goal</button></div>`},
+approve(){const a=scen(S.ev).ap;return hd('check')+`<p class="m">Approve a change</p><h1>${a.title}</h1>
+<div class="c">${a.rows.map(r=>`<div class="r"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')}</div>
+<div class="c"><b>What you gain</b><p class="m">${a.gain}</p><b>What you give up</b><p class="m">${a.give}</p></div>
+<div class="c"><b>Why this suggestion?</b><p class="m">${a.rule}</p></div>
+<p class="m sm">Nothing changes until you tap Approve. General guidance, not investment advice. Returns are not guaranteed. Figures are illustrative.</p>
+<div class="sp"><button class="b" data-a="ok">${a.ok}</button>${a.hold?`<button class="g" data-a="hold">${a.hold}</button>`:''}</div>`},
+done(){return hd()+`<h1>All set</h1><div class="c"><p>${S.done}</p></div><div class="sp"><button class="b" data-a="go" data-v="home">Back to my goal</button></div>`}
+};
+function draw(){$('#app').innerHTML=V[S.screen]();window.scrollTo(0,0)}
+function act(a,v){
+  if(a==='go'){S.screen=v;if(v==='home')S.t=0;if(v==='feas'||v==='plan')S.consent=false;draw()}
+  else if(a==='read'){S.text=$('#tx').value;S.note=parse(S.text)?'Updated the details below from your words.':'I couldn’t find an amount. Please fill in the details below.';draw()}
+  else if(a==='pl'){S.plan=v;S.consent=false;draw()}
+  else if(a==='start'){S.screen='home';S.t=0;draw()}
+  else if(a==='ev'){S.ev=v;S.screen='check';draw()}
+  else if(a==='ok'){S.done=scen(S.ev).ap.done;S.screen='done';draw()}
+  else if(a==='hold'){S.done=scen(S.ev).ap.holdDone;S.screen='done';draw()}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)act(b.dataset.a,b.dataset.v)});
+document.addEventListener('input',e=>{
+  const id=e.target.id;
+  if(id==='cs'){S.consent=e.target.checked;$('#start').disabled=!S.consent}
+  else if(id==='tx')S.text=e.target.value;
+  else if(id&&id.startsWith('f_')){const k=id.slice(2),n=parseFloat(e.target.value);if(k==='item')S.item=e.target.value;else if(n>=0)S[k]=k==='N'?Math.max(6,Math.min(36,R(n))):n}
+  else if(id==='tr'){S.t=+e.target.value;const P=plan(),D=P.D,v=val(adv({P:P.core0,A:0},0,S.t,()=>P.sip,flat(.07)))+P.S0*Math.pow(1.1,S.t/12);$('#pb').style.width=Math.min(100,v/D.target*100)+'%';$('#sv').textContent='Saved '+F(v)+' at month '+S.t}
+});
+draw();
+</script>
+</body>
+</html>
